@@ -1,0 +1,5 @@
+# Variables de entorno y configuración local de herramientas
+.env*
+.vercel/
+.claude/
+node_modules/

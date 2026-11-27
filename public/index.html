@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Amigo Invisible</title>
+  <meta name="description" content="Armá el sorteo de amigo invisible: cada persona se anota y ve en su link privado a quién le regala.">
+  <meta name="theme-color" content="#C8372D">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <a href="#/" class="marca" aria-label="Amigo Invisible, ir al inicio">
+      <svg class="marca-icono" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="4" y="13" width="24" height="15" rx="3" fill="currentColor"/>
+        <rect x="2.5" y="9" width="27" height="6" rx="2.5" fill="currentColor"/>
+        <rect x="14" y="9" width="4" height="19" fill="#F6C453"/>
+        <path d="M16 9c-2-5-8-6-8-2.5S13 9 16 9zm0 0c2-5 8-6 8-2.5S19 9 16 9z" fill="none" stroke="#F6C453" stroke-width="2.2" stroke-linejoin="round"/>
+      </svg>
+      <span>Amigo Invisible</span>
+    </a>
+  </header>
+
+  <main id="app" class="contenedor" tabindex="-1">
+    <div class="cargando" role="status">Cargando…</div>
+  </main>
+
+  <footer class="pie">Hecho para sortear sin papelitos 🎁</footer>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <dialog id="dialogo" class="dialogo">
+    <div class="dialogo-contenido">
+      <h2 id="dialogo-titulo"></h2>
+      <p id="dialogo-texto"></p>
+      <div class="acciones">
+        <button type="button" value="no" class="boton boton-suave">Cancelar</button>
+        <button type="button" value="si" class="boton" id="dialogo-ok">Aceptar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="telefono.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

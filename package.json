@@ -1,0 +1,13 @@
+{
+  "name": "amigo-invisible",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sorteo de amigo invisible con links privados para cada participante.",
+  "scripts": {
+    "start": "node servidor-local.js",
+    "test": "node test/sorteo.test.js && node test/telefono.test.js && node test/api.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
