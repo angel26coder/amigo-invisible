@@ -437,3 +437,16 @@ input[type='date'].campo { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- link único del grupo ("¿Quién sos?") ---------- */
+.lista-nombres { display: grid; gap: 10px; margin-top: 14px; }
+@media (min-width: 520px) { .lista-nombres { grid-template-columns: 1fr 1fr; } }
+.lista-nombres .boton-grande { margin-top: 0; }
+.tarjeta-centro .lista-nombres { grid-template-columns: 1fr; }
+.boton-nombre { min-height: 56px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.campo-digitos {
+  margin-top: 14px;
+  font-size: 2rem; font-weight: 700; letter-spacing: 0.5em; text-align: center;
+  padding-left: 0.5em; /* compensa el espacio de la última letra */
+}
+.boton-volver { display: block; margin: 14px auto 0; }

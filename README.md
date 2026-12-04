@@ -5,8 +5,9 @@ App web para hacer el sorteo de amigo invisible sin papelitos.
 1. **Quien organiza** crea el grupo (nombre, monto máximo y fecha) y recibe dos links: uno de **inscripción** para compartir y uno de **organizador** que es solo suyo.
 2. **Cada persona** abre el link de inscripción y escribe su nombre, su celular y, si quiere, hasta 3 pistas (cosas que le gustan o que hay que tener en cuenta). Quien organiza también puede **anotar a alguien** desde su panel, para quien no se maneja con el celular.
 3. Cuando están todos, quien organiza toca **Sortear**. Nadie, ni quien organiza, ve quién le regala a quién.
-4. En el panel aparece un botón **Enviar** por persona: abre WhatsApp con el chat de esa persona y el mensaje listo (si no dejó celular, se elige el contacto). El mensaje trae un link.
-5. La persona toca el link, abre el regalo y ve a quién le regala, con sus pistas (si dejó), el monto y la fecha.
+4. En el panel aparece el botón **Mandar al grupo de WhatsApp**: un solo mensaje para todos, con **el mismo link de inscripción**. Después del sorteo, ese link ya no sirve para anotarse: muestra "¿Quién sos?" para ver el resultado.
+5. Cada persona toca el link y elige su nombre. Si se anotó desde ese celular, la app la reconoce; si no, escribe los **últimos 4 números de su celular** para confirmar que es ella. Después abre el regalo y ve a quién le regala, con sus pistas (si dejó), el monto y la fecha.
+6. Quien no dejó celular no puede confirmar desde el link del grupo: el panel avisa quiénes son y tiene un botón **Enviar** para mandarles su link personal. Ese botón por persona también está disponible para cualquiera ("Mandar el link a alguien en particular").
 
 Reglas del sorteo: no hay mínimo de inscriptos, salvo que con 1 sola persona no hay a quién regalarle (hacen falta 2); nadie se toca a sí mismo, cada persona recibe exactamente un regalo y todas las combinaciones válidas tienen la misma probabilidad.
 
@@ -16,7 +17,7 @@ Reglas del sorteo: no hay mínimo de inscriptos, salvo que con 1 sola persona no
 |---|---|
 | Página (HTML, CSS y JS puro, sin librerías) | `public/index.html`, `public/styles.css`, `public/app.js` |
 | Acomodar celulares al formato de WhatsApp (Argentina, Uruguay u otro) | `public/telefono.js` |
-| Función de servidor en Vercel (crear, anotarse, sortear, ver resultado) | `api/amigo.js` |
+| Función de servidor en Vercel (crear, anotarse, sortear, link del grupo, ver resultado) | `api/amigo.js` |
 | Sorteo | `api/_lib/sorteo.js` |
 | Base de datos (Upstash Redis, sin instalar paquetes) | `api/_lib/db.js` |
 | Servidor para probar en tu compu | `servidor-local.js` |
@@ -24,7 +25,8 @@ Reglas del sorteo: no hay mínimo de inscriptos, salvo que con 1 sola persona no
 
 - La clave del organizador nunca se guarda tal cual: en la base queda solo una "huella" (hash).
 - Los links de cada participante sí se guardan, para que quien organiza pueda mandarlos por WhatsApp. Su panel los recibe recién después del sorteo, y nunca recibe el resultado: solo lo ve quien abre cada link.
-- Los celulares solo los ve quien organiza.
+- Los celulares solo los ve quien organiza. El link del grupo muestra solo los nombres.
+- Para frenar a quien pruebe números al azar en el link del grupo, después de 5 intentos fallidos esa persona queda bloqueada media hora. Ojo: alguien que sepa los últimos 4 números del celular de otra persona podría ver su resultado.
 - Los grupos se borran solos de la base a los 180 días.
 - Cada navegador recuerda los grupos que creaste o en los que te anotaste (sección "Tus grupos en este dispositivo").
 

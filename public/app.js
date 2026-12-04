@@ -4,8 +4,10 @@
  * Vistas (según lo que viene después del # en la dirección):
  *   #/                          inicio: crear un grupo y ver tus grupos guardados
  *   #/organizar/<grupo>/<clave> panel del organizador
- *   #/unirse/<grupo>            inscripción: nombre + 3 gustos
+ *   #/unirse/<grupo>            inscripción: nombre + 3 gustos; después del sorteo,
+ *                               "¿Quién sos?" para que cada uno vea su resultado
  *   #/yo/<grupo>/<persona>/<clave>  página privada de cada participante
+ *   #/resultados/<grupo>        lo mismo que #/unirse después del sorteo
  *
  * Los links privados quedan después del #, así el navegador nunca los manda en
  * la dirección al servidor. Este dispositivo recuerda tus grupos en localStorage.
@@ -443,19 +445,28 @@
         </ul>`
       : `<p class="vacio">Todavía no se anotó nadie. Compartí el link de inscripción.</p>`;
 
-    const mensajeResultado = (p) => {
-      const detalles = [
-        grupo.monto ? `💰 ${formatoMonto(grupo.monto)}` : '',
-        grupo.fecha ? `📅 ${formatoFecha(grupo.fecha)}` : '',
-      ].filter(Boolean).join('\n');
-      return `¡Hola, ${p.nombre}! 🎁 Ya hicimos el sorteo del amigo invisible "${grupo.nombre}".\n\n`
-        + `Tocá este link para ver a quién le regalás:\n${links.yo(g, p.id, p.clave)}\n\n`
-        + `${detalles ? `${detalles}\n\n` : ''}No se lo cuentes a nadie 🤫`;
-    };
+    const detalles = [
+      grupo.monto ? `💰 ${formatoMonto(grupo.monto)}` : '',
+      grupo.fecha ? `📅 ${formatoFecha(grupo.fecha)}` : '',
+    ].filter(Boolean).join('\n');
+    const mensajeResultado = (p) =>
+      `¡Hola, ${p.nombre}! 🎁 Ya hicimos el sorteo del amigo invisible "${grupo.nombre}".\n\n`
+      + `Tocá este link para ver a quién le regalás:\n${links.yo(g, p.id, p.clave)}\n\n`
+      + `${detalles ? `${detalles}\n\n` : ''}No se lo cuentes a nadie 🤫`;
 
-    const listaEnvios = `
+    // Un solo mensaje para todo el grupo, con el mismo link de inscripción: después del
+    // sorteo ese link muestra "¿Quién sos?" y cada uno confirma con su celular.
+    const mensajeGrupo = `🎁 ¡Ya hicimos el sorteo del amigo invisible "${grupo.nombre}"!\n\n`
+      + `Tocá el link (es el mismo con el que te anotaste), elegí tu nombre y vas a ver a quién le regalás:\n${urlUnirse}\n\n`
+      + `${detalles ? `${detalles}\n\n` : ''}No se lo cuentes a nadie 🤫`;
+
+    const sinCelular = participantes.filter((p) => !p.telefono);
+    const conCelular = participantes.filter((p) => p.telefono);
+
+    const listaEnvios = (personas) => `
       <ul class="lista-personas lista-envios">
-        ${participantes.map((p, i) => {
+        ${personas.map((p) => {
+          const i = participantes.indexOf(p);
           const esMio = misPersonas.has(p.id);
           const enviado = enviados.has(p.id);
           return `
@@ -471,22 +482,34 @@
         }).join('')}
       </ul>`;
 
-    const porEnviar = participantes;
-    const cantidadEnviados = porEnviar.filter((p) => enviados.has(p.id)).length;
+    const nombresSinCelular = sinCelular.map((p) => p.nombre);
+    const listaNombres = nombresSinCelular.length > 1
+      ? `${nombresSinCelular.slice(0, -1).join(', ')} y ${nombresSinCelular.at(-1)}`
+      : nombresSinCelular[0];
 
     const bloqueSorteo = grupo.sorteado
       ? `<section class="tarjeta tarjeta-exito">
           <div class="emoji-grande" aria-hidden="true">🎉</div>
           <h2>¡Sorteo hecho!</h2>
-          <p>Ahora mandale a cada persona su resultado. Tocá <strong>Enviar</strong>: se abre WhatsApp con el mensaje listo y solo tenés que tocar enviar. Vos no ves a quién le tocó cada uno.</p>
+          <p>Ahora avisale a todos con <strong>un solo mensaje</strong>. Cada persona toca <strong>el mismo link con el que se anotó</strong>, elige su nombre y ve a quién le regala. Vos no ves los resultados.</p>
+          <a class="boton boton-grande boton-whatsapp" target="_blank" rel="noopener" href="${esc(whatsapp(mensajeGrupo))}">💬 Mandar al grupo de WhatsApp</a>
+          <button type="button" class="boton boton-suave boton-ancho" data-copiar="${esc(urlUnirse)}">📋 Copiar el link</button>
+          <p class="nota">Se abre WhatsApp con el mensaje listo: elegí el grupo y tocá enviar.</p>
         </section>
-        <section class="tarjeta">
-          <div class="titulo-con-accion">
-            <h2>Avisale a cada uno</h2>
-            <span class="contador" id="contador-envios">${cantidadEnviados} de ${porEnviar.length}</span>
-          </div>
-          ${listaEnvios}
-        </section>`
+        ${sinCelular.length ? `
+          <section class="tarjeta tarjeta-alerta">
+            <h2>Mandale su link aparte a ${sinCelular.length === 1 ? 'esta persona' : 'estas personas'}</h2>
+            <p>${esc(listaNombres)} no ${sinCelular.length === 1 ? 'dejó' : 'dejaron'} celular al anotarse, así que no ${sinCelular.length === 1 ? 'puede' : 'pueden'} entrar con el link del grupo. Tocá <strong>Enviar</strong> y elegí su contacto.</p>
+            ${listaEnvios(sinCelular)}
+          </section>` : ''}
+        ${conCelular.length ? `
+          <details class="tarjeta desplegable">
+            <summary>Mandar el link a alguien en particular</summary>
+            <div class="desplegable-cuerpo">
+              <p class="texto-suave">Si alguien no está en el grupo de WhatsApp o no puede entrar, mandale su link personal.</p>
+              ${listaEnvios(conCelular)}
+            </div>
+          </details>` : ''}`
       : `<section class="tarjeta">
           <h2><span class="paso-num">3</span> Hacé el sorteo</h2>
           <p class="texto-suave">Cuando estén todos, sorteá. Después ya no se puede anotar nadie más ni repetir el sorteo.</p>
@@ -564,10 +587,6 @@
         guardarLocal(g, { enviado: enlace.dataset.enviar });
         enlace.classList.replace('boton-whatsapp', 'boton-suave');
         enlace.textContent = '✓ Enviado';
-        const enviadosAhora = new Set(leerGuardado().grupos[g].enviados);
-        const total = porEnviar.length;
-        document.getElementById('contador-envios').textContent =
-          `${porEnviar.filter((p) => enviadosAhora.has(p.id)).length} de ${total}`;
       });
     });
 
@@ -627,14 +646,8 @@
         <p class="texto-suave">${grupo.anotados === 0 ? 'Sé la primera persona en anotarse.' : `Ya se ${grupo.anotados === 1 ? 'anotó 1 persona' : `anotaron ${grupo.anotados} personas`}.`}</p>
       </header>`;
 
-    if (grupo.sorteado) {
-      return pintar(`${cabecera}
-        <section class="tarjeta tarjeta-centro">
-          <div class="emoji-grande" aria-hidden="true">🔒</div>
-          <h2>La inscripción está cerrada</h2>
-          <p>El sorteo ya se hizo. Si te anotaste, entrá a tu link personal para ver a quién le regalás.</p>
-        </section>`);
-    }
+    // Después del sorteo, el mismo link de inscripción sirve para ver el resultado.
+    if (grupo.sorteado) return vistaResultados(g);
 
     const misInscripciones = leerGuardado().grupos[g]?.yo || [];
     const yaAnotado = misInscripciones.length
@@ -753,6 +766,136 @@
     document.getElementById('boton-abrir')?.addEventListener('click', abrirRegalo);
   }
 
+  // ---------- vista: link único del grupo ("¿Quién sos?") ----------
+  async function vistaResultados(g, { elegir = false } = {}) {
+    let datos;
+    try {
+      datos = await api('resultados', { g });
+    } catch (err) {
+      return pintarError(err.message);
+    }
+    const { grupo } = datos;
+    const participantes = [...datos.participantes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const cabecera = `
+      <header class="cabecera">
+        <p class="etiqueta">Amigo invisible</p>
+        <h1>${esc(grupo.nombre)}</h1>
+        ${chipsGrupo(grupo)}
+      </header>`;
+
+    if (!grupo.sorteado) {
+      pintar(`${cabecera}
+        <section class="tarjeta tarjeta-centro">
+          <div class="emoji-grande" aria-hidden="true"><span class="reloj">⏳</span></div>
+          <h2>Todavía no se hizo el sorteo</h2>
+          <p>Cuando quien organiza haga el sorteo, vas a poder ver acá a quién le regalás.</p>
+          <button type="button" class="boton boton-suave" id="boton-actualizar">↻ Ver si ya se sorteó</button>
+        </section>`);
+      document.getElementById('boton-actualizar').addEventListener('click', () => vistaResultados(g));
+      return;
+    }
+
+    const irAMiPagina = (y) => { location.hash = ruta(links.yo(g, y.p, y.clave)); };
+
+    // Si en este celular ya se anotó alguien, se lo ofrecemos primero (sin entrar solo,
+    // por si el celular lo comparten dos personas).
+    const ids = new Set(participantes.map((p) => p.id));
+    const mios = (leerGuardado().grupos[g]?.yo || []).filter((y) => ids.has(y.p));
+    if (mios.length && !elegir) {
+      pintar(`${cabecera}
+        <section class="tarjeta tarjeta-destacada tarjeta-centro">
+          <h2>${mios.length === 1 ? `¿Sos ${esc(mios[0].nombre)}?` : '¿Quién sos?'}</h2>
+          <div class="lista-nombres">
+            ${mios.map((y, i) => `<button type="button" class="boton boton-grande" data-mio="${i}">${mios.length === 1 ? 'Sí, ' : ''}soy ${esc(y.nombre)}</button>`).join('')}
+            <button type="button" class="boton boton-suave boton-grande" id="boton-otra">Soy otra persona</button>
+          </div>
+        </section>`);
+      app.querySelectorAll('[data-mio]').forEach((boton) => {
+        boton.addEventListener('click', () => irAMiPagina(mios[Number(boton.dataset.mio)]));
+      });
+      document.getElementById('boton-otra').addEventListener('click', () => vistaResultados(g, { elegir: true }));
+      return;
+    }
+
+    const pintarLista = () => {
+      pintar(`${cabecera}
+        <section class="tarjeta tarjeta-destacada">
+          <h2>¿Quién sos?</h2>
+          <p class="texto-suave">Tocá tu nombre.</p>
+          <div class="lista-nombres">
+            ${participantes.map((p) => `<button type="button" class="boton boton-suave boton-nombre" data-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join('')}
+          </div>
+        </section>`);
+      app.querySelectorAll('[data-p]').forEach((boton) => {
+        boton.addEventListener('click', () => {
+          pintarConfirmar(participantes.find((p) => p.id === boton.dataset.p));
+          window.scrollTo(0, 0);
+        });
+      });
+    };
+
+    const pintarConfirmar = (persona) => {
+      if (!persona.conCelular) {
+        pintar(`${cabecera}
+          <section class="tarjeta tarjeta-centro">
+            <div class="emoji-grande" aria-hidden="true">📱</div>
+            <h2>Hola, ${esc(persona.nombre)}</h2>
+            <p>No dejaste celular al anotarte, así que no podemos confirmar que sos vos. <strong>Pedile tu link a quien organiza</strong>.</p>
+            <button type="button" class="boton boton-suave" id="boton-volver">← Volver</button>
+          </section>`);
+        document.getElementById('boton-volver').addEventListener('click', pintarLista);
+        return;
+      }
+
+      pintar(`${cabecera}
+        <section class="tarjeta tarjeta-destacada">
+          <p class="etiqueta">Hola, ${esc(persona.nombre)}</p>
+          <h2>Escribí los últimos 4 números de tu celular</h2>
+          <p class="texto-suave">Es para confirmar que sos vos.</p>
+          <form id="form-confirmar" novalidate>
+            <label class="sr-only" for="ultimos">Últimos 4 números de tu celular</label>
+            <input class="campo campo-digitos" id="ultimos" name="ultimos" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••">
+            <p class="error-form" role="alert" hidden></p>
+            <button type="submit" class="boton boton-grande">🎁 Ver mi resultado</button>
+          </form>
+          <button type="button" class="boton-texto boton-volver" id="boton-volver">← No soy ${esc(persona.nombre)}</button>
+        </section>`);
+
+      const form = document.getElementById('form-confirmar');
+      const campo = form.ultimos;
+      campo.focus();
+      campo.addEventListener('input', () => {
+        campo.value = campo.value.replace(/\D/g, '').slice(0, 4);
+        mostrarErrorForm(form, '');
+      });
+      document.getElementById('boton-volver').addEventListener('click', pintarLista);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ultimos = campo.value.replace(/\D/g, '');
+        if (ultimos.length !== 4) {
+          mostrarErrorForm(form, 'Escribí los últimos 4 números de tu celular.');
+          return campo.focus();
+        }
+        const boton = form.querySelector('button[type="submit"]');
+        ponerCargando(boton, true, 'Buscando…');
+        try {
+          const r = await api('confirmar', { g, p: persona.id, ultimos });
+          const yo = { p: r.p, clave: r.clave, nombre: r.nombre };
+          guardarLocal(g, { nombre: grupo.nombre, yo });
+          irAMiPagina(yo);
+        } catch (err) {
+          ponerCargando(boton, false);
+          mostrarErrorForm(form, err.message);
+          campo.value = '';
+          campo.focus();
+        }
+      });
+    };
+
+    pintarLista();
+  }
+
   function abrirRegalo() {
     const regalo = document.getElementById('regalo');
     if (regalo.classList.contains('abierto')) return;
@@ -794,6 +937,7 @@
     if (vista === 'organizar' && args.length === 2) return vistaOrganizar(args[0], args[1]);
     if (vista === 'unirse' && args.length === 1) return vistaUnirse(args[0]);
     if (vista === 'yo' && args.length === 3) return vistaYo(args[0], args[1], args[2]);
+    if (vista === 'resultados' && args.length === 1) return vistaResultados(args[0]);
     return pintarError('Ese link no existe. Revisá que esté completo.');
   }
 

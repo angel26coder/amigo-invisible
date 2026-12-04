@@ -83,6 +83,10 @@ function llamar(body) {
   r = await llamar({ accion: 'yo', g, p: personas[0].p, clave: personas[1].clave });
   assert.strictEqual(r.status, 403, 'con la clave de otro no se entra');
 
+  // Link del grupo antes del sorteo
+  r = await llamar({ accion: 'confirmar', g, p: personas[0].p, ultimos: '0000' });
+  assert.strictEqual(r.json.error, 'sin_sorteo', 'antes del sorteo no se entrega ningún link');
+
   // Sorteo
   r = await llamar({ accion: 'sortear', g, clave });
   assert.strictEqual(r.status, 200);
@@ -112,6 +116,39 @@ function llamar(body) {
   assert.strictEqual(new Set(receptores).size, 5);
   assert.ok(!receptores.includes('Fede'), 'quien fue sacado no participa');
   console.log('✓ Sorteo: válido, único, el organizador no ve resultados y la inscripción se cierra');
+
+  // Link único para el grupo
+  r = await llamar({ accion: 'resultados', g });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.grupo.sorteado, true);
+  assert.deepStrictEqual(r.json.participantes.map((p) => p.nombre), nombres.slice(0, 5));
+  assert.deepStrictEqual(r.json.participantes.map((p) => p.conCelular), [true, false, false, false, false]);
+  const textoResultados = JSON.stringify(r.json);
+  assert.ok(!textoResultados.includes('5491100000000'), 'no muestra celulares');
+  assert.ok(activos.every((x) => !textoResultados.includes(x.clave)), 'no muestra claves');
+  assert.ok(!textoResultados.includes('gustos') && !textoResultados.includes('leRegalaA'));
+
+  const ana = personas[0];
+  r = await llamar({ accion: 'confirmar', g, p: ana.p, ultimos: '0000' });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.json, { p: ana.p, clave: ana.clave, nombre: 'Ana' }, 'con los 4 números correctos recibe su link');
+  r = await llamar({ accion: 'confirmar', g, p: ana.p, ultimos: '12' });
+  assert.strictEqual(r.json.error, 'faltan_digitos');
+  r = await llamar({ accion: 'confirmar', g, p: personas[1].p, ultimos: '0000' });
+  assert.strictEqual(r.json.error, 'sin_celular', 'sin celular no se puede confirmar');
+  r = await llamar({ accion: 'confirmar', g, p: personas[5].p, ultimos: '0000' });
+  assert.strictEqual(r.status, 404, 'quien fue sacado no aparece');
+  for (let i = 4; i >= 1; i--) {
+    r = await llamar({ accion: 'confirmar', g, p: ana.p, ultimos: '1234' });
+    assert.strictEqual(r.json.error, 'no_coincide');
+    assert.ok(r.json.mensaje.includes(`te quedan ${i}`), r.json.mensaje);
+  }
+  r = await llamar({ accion: 'confirmar', g, p: ana.p, ultimos: '1234' });
+  assert.strictEqual(r.json.error, 'no_coincide');
+  r = await llamar({ accion: 'confirmar', g, p: ana.p, ultimos: '0000' });
+  assert.strictEqual(r.status, 429, 'después de 5 intentos fallidos se bloquea, aunque ahora acierte');
+  assert.strictEqual(r.json.error, 'muchos_intentos');
+  console.log('✓ Link del grupo: no muestra datos privados, confirma con 4 números y frena los intentos');
 
   // Grupo de 2 personas, con pistas opcionales
   r = await llamar({ accion: 'crear', nombre: 'Chico' });

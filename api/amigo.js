@@ -11,6 +11,9 @@
  *   quitar     → saca a alguien antes del sorteo (clave del organizador)
  *   sortear    → hace el sorteo (clave del organizador)
  *   yo         → datos de un participante y, si ya hubo sorteo, a quién le regala
+ *   resultados → nombres del grupo, para el link único que se manda al grupo
+ *   confirmar  → desde el link único: nombre + últimos 4 números del celular
+ *                → devuelve el link personal de esa persona
  *
  * La clave del organizador solo viaja en su link privado; en la base se guarda
  * su "huella" (hash). La respuesta del sorteo nunca le llega al organizador:
@@ -24,6 +27,8 @@ const VENCE_SEGUNDOS = 180 * 24 * 60 * 60; // los grupos se borran solos a los 1
 const MIN_PARTICIPANTES = 2; // con 1 sola persona no hay a quién regalarle
 const MAX_PARTICIPANTES = 100;
 const LARGO = { grupo: 60, nombre: 40, gusto: 100 };
+const MAX_INTENTOS = 5; // intentos fallidos con los 4 números del celular…
+const BLOQUEO_SEGUNDOS = 30 * 60; // …por persona, cada media hora
 
 // ---------- utilidades ----------
 class ErrorApp extends Error {
@@ -55,6 +60,7 @@ const keys = {
   participantes: (g) => `ai:g:${g}:p`,
   asignaciones: (g) => `ai:g:${g}:a`,
   candado: (g) => `ai:g:${g}:lock`,
+  intentos: (g, p) => `ai:g:${g}:intentos:${p}`,
 };
 
 async function leerGrupo(g) {
@@ -248,6 +254,49 @@ const acciones = {
       else respuesta.anotadoTarde = true;
     }
     return respuesta;
+  },
+
+  // Página del link único para todo el grupo: solo nombres, nunca celulares ni claves.
+  async resultados(body) {
+    const grupo = await leerGrupo(body.g);
+    const participantes = await leerParticipantes(grupo.id);
+    return {
+      grupo: datosPublicos(grupo),
+      participantes: participantes.map((p) => ({ id: p.id, nombre: p.nombre, conCelular: Boolean(p.telefono) })),
+    };
+  },
+
+  // Desde el link único: la persona elige su nombre y confirma con los últimos
+  // 4 números de su celular. Si coinciden, recibe su link personal.
+  async confirmar(body) {
+    const grupo = await leerGrupo(body.g);
+    if (!grupo.sorteadoEn) throw new ErrorApp(409, 'sin_sorteo', 'Todavía no se hizo el sorteo.');
+    if (!esId(body.p)) throw new ErrorApp(400, 'falta_participante', 'Elegí tu nombre.');
+
+    const participantes = await leerParticipantes(grupo.id);
+    const persona = participantes.find((p) => p.id === body.p);
+    if (!persona) throw new ErrorApp(404, 'no_encontrado', 'No encontramos a esa persona en el grupo.');
+    if (!persona.telefono) {
+      throw new ErrorApp(409, 'sin_celular', 'No dejaste celular al anotarte. Pedile tu link a quien organiza.');
+    }
+
+    const digitos = String(body.ultimos || '').replace(/\D/g, '');
+    if (digitos.length !== 4) throw new ErrorApp(400, 'faltan_digitos', 'Escribí los últimos 4 números de tu celular.');
+
+    // Freno a quien pruebe números al azar: 5 intentos fallidos por persona cada 30 minutos.
+    const claveIntentos = keys.intentos(grupo.id, persona.id);
+    const fallidos = Number(await db.get(claveIntentos)) || 0;
+    if (fallidos >= MAX_INTENTOS) {
+      throw new ErrorApp(429, 'muchos_intentos', 'Hubo demasiados intentos. Esperá media hora o pedile tu link a quien organiza.');
+    }
+    if (!persona.telefono.endsWith(digitos)) {
+      await db.incr(claveIntentos, BLOQUEO_SEGUNDOS);
+      const quedan = MAX_INTENTOS - fallidos - 1;
+      throw new ErrorApp(403, 'no_coincide', quedan > 0
+        ? `Esos números no coinciden. Revisalos y probá de nuevo (te quedan ${quedan} ${quedan === 1 ? 'intento' : 'intentos'}).`
+        : 'Esos números no coinciden. Hubo demasiados intentos: esperá media hora o pedile tu link a quien organiza.');
+    }
+    return { p: persona.id, clave: persona.clave, nombre: persona.nombre };
   },
 };
 

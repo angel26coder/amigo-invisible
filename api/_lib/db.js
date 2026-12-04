@@ -59,6 +59,11 @@ function comandoMemoria([cmd, key, ...args]) {
       const hash = memoria.get(key);
       return hash && hash.delete(args[0]) ? 1 : 0;
     }
+    case 'INCR': {
+      const valor = (Number(memoria.get(key)) || 0) + 1;
+      memoria.set(key, String(valor));
+      return valor;
+    }
     case 'DEL':
       return memoria.delete(key) ? 1 : 0;
     case 'EXPIRE':
@@ -94,5 +99,11 @@ module.exports = {
   hgetall: async (key) => aObjeto((await comando(['HGETALL', key])) || []),
   hdel: (key, campo) => comando(['HDEL', key, campo]),
   del: (key) => comando(['DEL', key]),
+  /** Suma 1 y, si es la primera vez, hace que la cuenta venza a los `segundos`. */
+  incr: async (key, segundos) => {
+    const valor = await comando(['INCR', key]);
+    if (Number(valor) === 1) await comando(['EXPIRE', key, String(segundos)]);
+    return valor;
+  },
   expire: (key, segundos) => comando(['EXPIRE', key, String(segundos)]),
 };
